@@ -10,30 +10,38 @@ struct StoriesView: View {
     private static let tickInterval: TimeInterval = 1.0 / 30.0
 
     var body: some View {
-        GeometryReader { geo in
-            let size = geo.size
-            ZStack {
-                Color.black
-                strip(size: size, topInset: geo.safeAreaInsets.top)
+        // Outer reader keeps the real safe-area insets (the chrome needs the
+        // top one); the inner reader is the full-bleed canvas the cards fill.
+        GeometryReader { safeArea in
+            let topInset = safeArea.safeAreaInsets.top
+            GeometryReader { geo in
+                viewer(size: geo.size, topInset: topInset)
             }
-            .frame(width: size.width, height: size.height)
-            .contentShape(.rect)
-            .onTapGesture { location in
-                model.handleTap(at: location, width: size.width)
-            }
-            .onLongPressGesture(minimumDuration: 0.28, maximumDistance: 12) {
-                model.setHolding(true)
-            } onPressingChanged: { pressing in
-                if !pressing { model.setHolding(false) }
-            }
-            .simultaneousGesture(dragGesture(width: size.width))
+            .ignoresSafeArea()
         }
-        .ignoresSafeArea()
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .onReceive(ticker) { _ in
             model.tick(Self.tickInterval)
         }
+    }
+
+    private func viewer(size: CGSize, topInset: CGFloat) -> some View {
+        ZStack {
+            Color.black
+            strip(size: size, topInset: topInset)
+        }
+        .frame(width: size.width, height: size.height)
+        .contentShape(.rect)
+        .onTapGesture { location in
+            model.handleTap(at: location, width: size.width)
+        }
+        .onLongPressGesture(minimumDuration: 0.28, maximumDistance: 12) {
+            model.setHolding(true)
+        } onPressingChanged: { pressing in
+            if !pressing { model.setHolding(false) }
+        }
+        .simultaneousGesture(dragGesture(width: size.width))
     }
 
     // MARK: - Layout
