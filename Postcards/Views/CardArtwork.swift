@@ -8,28 +8,33 @@ struct CardArtwork: View {
 
     var body: some View {
         ZStack {
+            // Base wash, tilted a little differently on every card.
             LinearGradient(
                 colors: [deepShade, midShade, accentShade],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
+                startPoint: baseStart,
+                endPoint: baseEnd
             )
 
+            // Soft bloom that walks down the deck card after card.
             RadialGradient(
-                colors: [accentShade.opacity(0.85), .clear],
+                colors: [accentShade.opacity(0.9), accentShade.opacity(0.15), .clear],
                 center: bloomCenter,
                 startRadius: 0,
-                endRadius: 460
+                endRadius: 380
             )
             .blendMode(.plusLighter)
 
-            AngularGradient(
-                colors: [.white.opacity(0.14), .clear, .black.opacity(0.22), .clear, .white.opacity(0.14)],
-                center: .init(x: 0.5, y: 0.35)
-            )
-            .blendMode(.overlay)
-
+            // Counter-diagonal sheen.
             LinearGradient(
-                colors: [.black.opacity(0.45), .clear, .black.opacity(0.55)],
+                colors: [.white.opacity(0.16), .clear, .clear],
+                startPoint: .bottomLeading,
+                endPoint: .topTrailing
+            )
+            .blendMode(.softLight)
+
+            // Vignette, so the chrome and the label stay readable.
+            LinearGradient(
+                colors: [.black.opacity(0.5), .clear, .black.opacity(0.55)],
                 startPoint: .top,
                 endPoint: .bottom
             )
@@ -45,33 +50,45 @@ struct CardArtwork: View {
             .monospacedDigit()
             .kerning(-4)
             .foregroundStyle(.white.opacity(0.92))
-            .shadow(color: .black.opacity(0.35), radius: 24, y: 10)
+            .shadow(color: .black.opacity(0.3), radius: 26, y: 12)
     }
 
     // MARK: - Palette
 
+    /// How far through its deck this card sits, in [0, 1].
+    private var ratio: Double {
+        Double(card.position - 1) / Double(max(card.total - 1, 1))
+    }
+
     private var deepShade: Color {
-        Color(hue: deck.hue, saturation: 0.72, brightness: 0.18)
+        Color(hue: hue(offset: 0), saturation: 0.78, brightness: 0.16)
     }
 
     private var midShade: Color {
-        Color(hue: shifted(0.04), saturation: 0.62, brightness: 0.42)
+        Color(hue: hue(offset: 0.03), saturation: 0.66, brightness: 0.40)
     }
 
     private var accentShade: Color {
-        Color(hue: shifted(0.09), saturation: 0.58, brightness: 0.78)
+        Color(hue: hue(offset: 0.07), saturation: 0.52, brightness: 0.86)
     }
 
-    /// Each card in a deck leans a little further along the hue wheel, so the
-    /// cards read as a family without repeating.
-    private func shifted(_ amount: Double) -> Double {
-        let step = amount * Double(card.position) / Double(card.total)
-        return (deck.hue + step).truncatingRemainder(dividingBy: 1)
+    /// Cards walk a little further along the hue wheel as the deck progresses,
+    /// so they read as a family without repeating.
+    private func hue(offset: Double) -> Double {
+        (deck.hue + offset + 0.06 * ratio).truncatingRemainder(dividingBy: 1)
     }
 
-    /// The radial bloom walks down the card as the deck progresses.
+    // MARK: - Geometry
+
+    private var baseStart: UnitPoint {
+        card.position.isMultiple(of: 2) ? .topTrailing : .topLeading
+    }
+
+    private var baseEnd: UnitPoint {
+        card.position.isMultiple(of: 2) ? .bottomLeading : .bottomTrailing
+    }
+
     private var bloomCenter: UnitPoint {
-        let ratio = Double(card.position - 1) / Double(max(card.total - 1, 1))
-        return UnitPoint(x: 0.25 + 0.5 * ratio, y: 0.22 + 0.45 * ratio)
+        UnitPoint(x: 0.24 + 0.52 * ratio, y: 0.7 - 0.42 * ratio)
     }
 }
