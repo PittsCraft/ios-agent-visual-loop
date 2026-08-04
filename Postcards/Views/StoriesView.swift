@@ -43,6 +43,16 @@ struct StoriesView: View {
             if !pressing { model.setHolding(false) }
         }
         .simultaneousGesture(dragGesture(width: size.width))
+        .onChange(of: model.programmaticTurnCount) { _, token in
+            // A deck rollover posed `dragProgress` on the far side of the
+            // turn (a frame pixel-identical to the one before it); ramp it
+            // back to rest through the same cube geometry as a drag (§3).
+            withAnimation(.easeInOut(duration: StoriesViewModel.programmaticTurnDuration)) {
+                model.setDragProgress(0)
+            } completion: {
+                model.finishProgrammaticTurn(token)
+            }
+        }
     }
 
     // MARK: - Layout
@@ -55,7 +65,7 @@ struct StoriesView: View {
                 DeckView(
                     deck: deck,
                     cardIndex: model.cardIndex(forDeckAt: index),
-                    cardProgress: model.cardProgress,
+                    cardProgress: model.cardProgress(forDeckAt: index),
                     chromeVisible: model.isChromeVisible,
                     topInset: topInset
                 )

@@ -212,5 +212,84 @@ struct StoriesViewModelTests {
         #expect(model.cardIndex(forDeckAt: 1) == 2)
         #expect(model.cardIndex(forDeckAt: 0) == 0)
         #expect(model.cardIndex(forDeckAt: 2) == 0)
+        #expect(model.cardProgress(forDeckAt: 0) == model.cardProgress)
+    }
+
+    // MARK: - Programmatic deck turns
+
+    @Test func cardChangesInsideADeckStayHardCuts() {
+        let model = makeModel()
+        model.advanceCard()
+        #expect(model.dragProgress == 0)
+        #expect(model.programmaticTurnCount == 0)
+        #expect(model.outgoingFace == nil)
+    }
+
+    @Test func rollingOverADeckBoundaryPosesTheCubeTurn() {
+        let model = makeModel(deck: 0, card: 2)
+        model.tick(2)
+        model.advanceCard()
+
+        // The deck change applies immediately; the posed dragProgress lets
+        // the view animate the turn back to rest through the cube.
+        #expect(model.deckIndex == 1)
+        #expect(model.cardIndex == 0)
+        #expect(model.dragProgress == -1)
+        #expect(model.programmaticTurnCount == 1)
+
+        // The outgoing face keeps the card and fill it rolled over from.
+        #expect(model.cardIndex(forDeckAt: 0) == 2)
+        #expect(abs(model.cardProgress(forDeckAt: 0) - 0.4) < 0.0001)
+        #expect(model.cardProgress(forDeckAt: 1) == 0)
+
+        model.setDragProgress(0)
+        model.finishProgrammaticTurn(model.programmaticTurnCount)
+        #expect(model.cardIndex(forDeckAt: 0) == 0)
+    }
+
+    @Test func rollingBackADeckBoundaryPosesTheBackwardTurn() {
+        let model = makeModel(deck: 1, card: 0)
+        model.retreatCard()
+
+        #expect(model.deckIndex == 0)
+        #expect(model.cardIndex == 2)
+        #expect(model.dragProgress == 1)
+        #expect(model.programmaticTurnCount == 1)
+        #expect(model.cardIndex(forDeckAt: 1) == 0)
+    }
+
+    @Test func aStaleTokenCannotUnfreezeANewerTurn() {
+        let model = makeModel(deck: 0, card: 2)
+        model.advanceCard()
+        let firstToken = model.programmaticTurnCount
+
+        // A second rollover supersedes the first before it finishes.
+        for _ in 0..<4 { model.advanceCard() }
+        #expect(model.deckIndex == 2)
+        #expect(model.programmaticTurnCount == 2)
+
+        model.finishProgrammaticTurn(firstToken)
+        #expect(model.cardIndex(forDeckAt: 1) == 3)
+
+        model.finishProgrammaticTurn(model.programmaticTurnCount)
+        #expect(model.cardIndex(forDeckAt: 1) == 0)
+    }
+
+    @Test func aLiveDragSupersedesAProgrammaticTurn() {
+        let model = makeModel(deck: 0, card: 2)
+        model.advanceCard()
+        model.updateDrag(translation: -width * 0.1, width: width)
+        #expect(model.cardIndex(forDeckAt: 0) == 0)
+        #expect(abs(model.dragProgress - 0.1) < 0.0001)
+    }
+
+    @Test func theTimerKeepsRunningThroughAProgrammaticTurn() {
+        let model = makeModel(deck: 0, card: 2)
+        model.tick(StoriesViewModel.cardDuration)
+
+        // The auto-advance rolled the deck over and reset the timer.
+        #expect(model.deckIndex == 1)
+        #expect(model.isTimerRunning)
+        #expect(model.cardProgress == 0)
     }
 }

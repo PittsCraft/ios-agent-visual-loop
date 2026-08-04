@@ -36,6 +36,18 @@ final class StoriesViewModel {
     static let commitMinDuration: TimeInterval = 0.08
     /// Seconds a released drag takes to ease back to rest.
     static let snapBackDuration: TimeInterval = 0.3
+    /// Seconds a programmatic deck change takes to turn the cube.
+    static let programmaticTurnDuration: TimeInterval = 0.3
+
+    /// The outgoing face of a programmatic deck turn: while the cube
+    /// animates, the deck that was on screen keeps showing the card (and
+    /// progress-bar fill) it rolled over from, instead of a neighbour's
+    /// resting first card.
+    struct OutgoingFace: Equatable {
+        let deckIndex: Int
+        let cardIndex: Int
+        let cardProgress: Double
+    }
 
     let decks: [Deck]
 
@@ -45,6 +57,10 @@ final class StoriesViewModel {
     private(set) var dragProgress: Double = 0
     private(set) var isDragging = false
     private(set) var isHolding = false
+    private(set) var outgoingFace: OutgoingFace?
+    /// Counts programmatic deck turns; the view observes it to animate the
+    /// posed `dragProgress` back to zero (spec §3, programmatic deck change).
+    private(set) var programmaticTurnCount = 0
 
     init(decks: [Deck] = Deck.sample) {
         precondition(!decks.isEmpty, "Postcards needs at least one deck")
@@ -69,21 +85,31 @@ final class StoriesViewModel {
     var canGoToPreviousDeck: Bool { deckIndex > 0 }
 
     /// Which card a given deck shows: the live one for the current deck,
-    /// the first card for neighbours sliding in.
+    /// the first card for neighbours turning in — except the outgoing face
+    /// of a programmatic turn, which keeps the card it rolled over from.
     func cardIndex(forDeckAt index: Int) -> Int {
-        index == deckIndex ? cardIndex : 0
+        if let outgoing = outgoingFace, outgoing.deckIndex == index { return outgoing.cardIndex }
+        return index == deckIndex ? cardIndex : 0
+    }
+
+    /// Progress-bar fill a given deck face shows: the frozen fill for the
+    /// outgoing face of a programmatic turn, the live one otherwise.
+    func cardProgress(forDeckAt index: Int) -> Double {
+        if let outgoing = outgoingFace, outgoing.deckIndex == index { return outgoing.cardProgress }
+        return cardProgress
     }
 
     // MARK: - Card navigation
 
     /// Next card, rolling over into the next deck's first card. Clamps on the
-    /// very last card of the very last deck.
+    /// very last card of the very last deck. Rolling over a deck boundary is
+    /// a programmatic cube turn; a card change inside the deck stays a hard
+    /// cut.
     func advanceCard() {
         if cardIndex < currentDeck.lastCardIndex {
             cardIndex += 1
         } else if canGoToNextDeck {
-            deckIndex += 1
-            cardIndex = 0
+            beginProgrammaticTurn(to: deckIndex + 1)
         }
         resetTimer()
     }
@@ -94,10 +120,31 @@ final class StoriesViewModel {
         if cardIndex > 0 {
             cardIndex -= 1
         } else if canGoToPreviousDeck {
-            deckIndex -= 1
-            cardIndex = currentDeck.lastCardIndex
+            beginProgrammaticTurn(to: deckIndex - 1)
         }
         resetTimer()
+    }
+
+    /// Applies a programmatic deck change immediately, then poses
+    /// `dragProgress` on the far side of the turn so the view can animate it
+    /// back to zero through the exact same cube geometry as a drag (spec §3:
+    /// a 0.3 s ease-in-out ramp of the transition progress). The posed frame
+    /// is pixel-identical to the frame before the change.
+    private func beginProgrammaticTurn(to target: Int) {
+        let forward = target > deckIndex
+        outgoingFace = OutgoingFace(deckIndex: deckIndex, cardIndex: cardIndex, cardProgress: cardProgress)
+        deckIndex = target
+        cardIndex = forward ? 0 : currentDeck.lastCardIndex
+        dragProgress = forward ? -1 : 1
+        programmaticTurnCount += 1
+    }
+
+    /// Ends the programmatic turn identified by `token` (the value of
+    /// `programmaticTurnCount` that started it); a stale token — the turn
+    /// was superseded by a newer one — is ignored.
+    func finishProgrammaticTurn(_ token: Int) {
+        guard token == programmaticTurnCount else { return }
+        outgoingFace = nil
     }
 
     /// Right third advances, left third retreats, middle third is inert.
@@ -141,6 +188,8 @@ final class StoriesViewModel {
     func updateDrag(translation: Double, width: Double) {
         guard width > 0 else { return }
         isDragging = true
+        // A live drag supersedes any programmatic turn still in flight.
+        outgoingFace = nil
         dragProgress = resisted(rawProgress(translation: translation, width: width))
     }
 
@@ -201,6 +250,7 @@ final class StoriesViewModel {
         }
         dragProgress = 0
         isDragging = false
+        outgoingFace = nil
     }
 
     // MARK: - Debug scrub hook
@@ -219,6 +269,7 @@ final class StoriesViewModel {
         cardIndex = 0
         isHolding = false
         isDragging = true
+        outgoingFace = nil
         dragProgress = resisted(progress)
         resetTimer()
     }
