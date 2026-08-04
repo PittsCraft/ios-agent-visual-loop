@@ -1,8 +1,10 @@
 import SwiftUI
 
-/// The viewer. Lays the decks out as a horizontal strip and positions it from
-/// `model.dragProgress`, so the deck-to-deck transition is a plain slide
-/// driven by an explicit progress value rather than by a paging container.
+/// The viewer. Lays the decks out as faces of the 3D cube turn of
+/// `docs/cube-transition-spec.md`, posed from `model.dragProgress`: the
+/// transition is position-driven by an explicit progress value rather than by
+/// a paging container. Past the first and last deck the strip falls back to
+/// the flat, damped rubber-band slide — no cube face is invented there.
 struct StoriesView: View {
     @State private var model = makeLaunchModel()
     @State private var ticker = Timer.publish(every: Self.tickInterval, on: .main, in: .common).autoconnect()
@@ -51,7 +53,7 @@ struct StoriesView: View {
         ForEach(Array(model.decks.enumerated()), id: \.element.id) { index, deck in
             let offset = Double(index) - Double(model.deckIndex) - model.dragProgress
             if abs(offset) < 1.001 {
-                DeckView(
+                let face = DeckView(
                     deck: deck,
                     cardIndex: model.cardIndex(forDeckAt: index),
                     cardProgress: model.cardProgress,
@@ -59,7 +61,11 @@ struct StoriesView: View {
                     topInset: topInset
                 )
                 .frame(width: size.width, height: size.height)
-                .offset(x: offset * size.width)
+                if model.isRubberBanding {
+                    face.offset(x: offset * size.width)
+                } else {
+                    face.modifier(CubeFaceEffect(unitOffset: offset))
+                }
             }
         }
     }
@@ -78,12 +84,28 @@ struct StoriesView: View {
                     velocity: value.velocity.width
                 )
                 let settled = model.settleProgress(for: outcome)
-                withAnimation(.interpolatingSpring(duration: 0.32, bounce: 0.05)) {
+                withAnimation(Self.settleAnimation(for: outcome, from: model.dragProgress, to: settled)) {
                     model.setDragProgress(settled)
                 } completion: {
                     model.completeDrag(outcome)
                 }
             }
+    }
+
+    /// Release dynamics (spec §3): completion animates the remaining rotation
+    /// in 0.2 s × remaining progress (min 0.08 s); snap-back eases out in
+    /// 0.3 s. Both monotone with no overshoot — a cube does not bounce.
+    private static func settleAnimation(
+        for outcome: StoriesViewModel.DragOutcome,
+        from current: Double,
+        to settled: Double
+    ) -> Animation {
+        switch outcome {
+        case .snapBack:
+            .easeOut(duration: 0.3)
+        case .next, .previous:
+            .easeOut(duration: max(0.2 * abs(settled - current), 0.08))
+        }
     }
 }
 
@@ -93,6 +115,17 @@ struct StoriesView: View {
 @MainActor
 private func makeLaunchModel() -> StoriesViewModel {
     let model = StoriesViewModel()
+    // Programmatic deck changes (auto-advance or a tap rolling over a deck
+    // boundary) ride the same cube geometry: a 0.3 s ease-in-out ramp of the
+    // drag progress, then the rollover applies once settled (spec §3).
+    model.programmaticDeckChange = { [unowned model] outcome in
+        model.beginDrag()
+        withAnimation(.easeInOut(duration: 0.3)) {
+            model.setDragProgress(model.settleProgress(for: outcome))
+        } completion: {
+            model.completeProgrammaticChange(outcome)
+        }
+    }
     #if DEBUG
     if let scrub = ScrubArguments(arguments: ProcessInfo.processInfo.arguments) {
         model.applyScrub(deckIndex: scrub.deckIndex, progress: scrub.progress)
