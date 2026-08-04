@@ -190,6 +190,89 @@ struct StoriesViewModelTests {
         #expect(model.cardProgress > 0.3)
     }
 
+    @Test func settleDurationFollowsTheSpecDynamics() {
+        let model = makeModel(deck: 1, card: 0)
+
+        model.updateDrag(translation: -width * 0.3, width: width)
+        #expect(abs(model.settleDuration(for: .next) - 0.14) < 0.0001)
+
+        model.updateDrag(translation: -width * 0.9, width: width)
+        #expect(abs(model.settleDuration(for: .next) - StoriesViewModel.completionMinimumDuration) < 0.0001)
+
+        model.updateDrag(translation: width * 0.3, width: width)
+        #expect(abs(model.settleDuration(for: .previous) - 0.14) < 0.0001)
+
+        #expect(model.settleDuration(for: .snapBack) == StoriesViewModel.snapBackDuration)
+    }
+
+    // MARK: - Programmatic deck roll
+
+    @Test func rollingOverTheBoundaryAsksTheAnimatorAndDefersTheSwitch() {
+        let model = makeModel(deck: 0, card: 2)
+        var rolls: [StoriesViewModel.DeckRoll] = []
+        model.deckRollAnimator = { rolls.append($0) }
+
+        model.advanceCard()
+        #expect(rolls == [.forward])
+        #expect(model.isRolling)
+        #expect(model.deckIndex == 0)
+
+        model.setDragProgress(1)
+        model.completeRoll()
+        #expect(model.deckIndex == 1)
+        #expect(model.cardIndex == 0)
+        #expect(model.dragProgress == 0)
+        #expect(model.isRolling == false)
+        #expect(model.cardProgress == 0)
+    }
+
+    @Test func backwardRollShowsAndLandsOnThePreviousDeckLastCard() {
+        let model = makeModel(deck: 1, card: 0)
+        var rolls: [StoriesViewModel.DeckRoll] = []
+        model.deckRollAnimator = { rolls.append($0) }
+
+        model.retreatCard()
+        #expect(rolls == [.backward])
+        #expect(model.cardIndex(forDeckAt: 0) == 2)
+
+        model.setDragProgress(-1)
+        model.completeRoll()
+        #expect(model.deckIndex == 0)
+        #expect(model.cardIndex == 2)
+    }
+
+    @Test func autoAdvanceRollsThroughTheAnimatorToo() {
+        let model = makeModel(deck: 0, card: 2)
+        var rolls: [StoriesViewModel.DeckRoll] = []
+        model.deckRollAnimator = { rolls.append($0) }
+
+        model.tick(StoriesViewModel.cardDuration)
+        #expect(rolls == [.forward])
+        #expect(model.deckIndex == 0)
+
+        model.completeRoll()
+        #expect(model.deckIndex == 1)
+    }
+
+    @Test func rollingIgnoresTapsDragsAndTheTimer() {
+        let model = makeModel(deck: 0, card: 2)
+        var rolls: [StoriesViewModel.DeckRoll] = []
+        model.deckRollAnimator = { rolls.append($0) }
+        model.advanceCard()
+
+        model.advanceCard()
+        model.retreatCard()
+        model.handleTap(at: CGPoint(x: width * 0.9, y: 300), width: width)
+        #expect(rolls == [.forward])
+
+        model.updateDrag(translation: -100, width: width)
+        #expect(model.dragProgress == 0)
+
+        #expect(model.isTimerRunning == false)
+        model.tick(3)
+        #expect(model.cardProgress == 0)
+    }
+
     @Test func neighbouringDecksShowTheirFirstCard() {
         let model = makeModel(deck: 1, card: 2)
         #expect(model.cardIndex(forDeckAt: 1) == 2)
