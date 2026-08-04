@@ -84,7 +84,8 @@ struct StoriesView: View {
                     velocity: value.velocity.width
                 )
                 let settled = model.settleProgress(for: outcome)
-                withAnimation(.interpolatingSpring(duration: 0.32, bounce: 0.05)) {
+                // §3: monotone, no overshoot — a cube does not bounce.
+                withAnimation(.easeOut(duration: model.settleDuration(for: outcome))) {
                     model.setDragProgress(settled)
                 } completion: {
                     model.completeDrag(outcome)

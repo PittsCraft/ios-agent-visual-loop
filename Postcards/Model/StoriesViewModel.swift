@@ -30,6 +30,12 @@ final class StoriesViewModel {
     static let velocityProjection: TimeInterval = 0.2
     /// Damping applied when dragging past the first or last deck.
     static let rubberBandFactor: Double = 0.3
+    /// Seconds a committed release takes per unit of remaining rotation.
+    static let commitUnitDuration: TimeInterval = 0.2
+    /// Floor on the committed-release animation, however close to done.
+    static let commitMinDuration: TimeInterval = 0.08
+    /// Seconds a released drag takes to ease back to rest.
+    static let snapBackDuration: TimeInterval = 0.3
 
     let decks: [Deck]
 
@@ -155,6 +161,20 @@ final class StoriesViewModel {
         case .snapBack: 0
         case .next: 1
         case .previous: -1
+        }
+    }
+
+    /// How long the settle animation runs from the current `dragProgress`
+    /// (spec §3): a commit covers the remaining rotation at
+    /// `commitUnitDuration` per full turn with a floor; a snap-back always
+    /// eases out over `snapBackDuration`.
+    func settleDuration(for outcome: DragOutcome) -> TimeInterval {
+        switch outcome {
+        case .snapBack:
+            return Self.snapBackDuration
+        case .next, .previous:
+            let remaining = 1 - min(abs(dragProgress), 1)
+            return max(Self.commitUnitDuration * remaining, Self.commitMinDuration)
         }
     }
 

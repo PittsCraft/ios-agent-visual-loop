@@ -165,6 +165,23 @@ struct StoriesViewModelTests {
         #expect(last.resolveDrag(translation: -width, width: width, velocity: -3000) == .snapBack)
     }
 
+    @Test func settleDurationsFollowTheSpec() {
+        let model = makeModel(deck: 1, card: 0)
+
+        model.updateDrag(translation: -width * 0.25, width: width)
+        #expect(model.settleDuration(for: .snapBack) == StoriesViewModel.snapBackDuration)
+        // 0.2 s per full turn: 0.75 of the turn remains.
+        #expect(abs(model.settleDuration(for: .next) - 0.15) < 0.0001)
+
+        // Released nearly done, the floor applies.
+        model.updateDrag(translation: -width * 0.8, width: width)
+        #expect(model.settleDuration(for: .next) == StoriesViewModel.commitMinDuration)
+
+        // Backward commits floor the same way (0.2 × 0.25 < 0.08).
+        model.updateDrag(translation: width * 0.75, width: width)
+        #expect(model.settleDuration(for: .previous) == StoriesViewModel.commitMinDuration)
+    }
+
     @Test func completingADragMovesDeckAndResetsCardAndTimer() {
         let model = makeModel(deck: 0, card: 2)
         model.tick(2)
