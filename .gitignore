@@ -5,3 +5,7 @@ build/
 *.xcodeproj
 .vm-heartbeat
 logs/
+
+# Harness captures (full resolution); only frames-sample/ is committed.
+harness/frames/
+__pycache__/

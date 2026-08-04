@@ -1,0 +1,369 @@
+{
+  "frames": [
+    {
+      "frame": "frames/deck1_p0_a.png",
+      "deck_index": 1,
+      "progress": 0.0,
+      "image": {
+        "width": 1206,
+        "height": 2622
+      },
+      "expected": {
+        "resting_deck": 1,
+        "boundary_px": null
+      },
+      "measured": {
+        "boundary_px": null,
+        "largest_column_step": 37.5,
+        "largest_column_step_at_px": 423.0,
+        "face": {
+          "columns": 1206,
+          "decks": {
+            "1": 1206
+          },
+          "majority_deck": 1,
+          "worst_hue_distance": 0.0242
+        },
+        "stray_columns": []
+      },
+      "checks": [
+        {
+          "name": "single_deck_fills_screen",
+          "pass": true,
+          "detail": "all 1206 columns key deck 1"
+        },
+        {
+          "name": "hue_keying_confident",
+          "pass": true,
+          "detail": "worst column hue distance 0.0242 (max 0.06)"
+        }
+      ],
+      "pass": true,
+      "sha256": {
+        "capture_a": "bfb33fb61d7d631f62262a51916c2f899f4fbaf33c27d3e2f7e3c398d987bbbf",
+        "capture_b": "bfb33fb61d7d631f62262a51916c2f899f4fbaf33c27d3e2f7e3c398d987bbbf"
+      },
+      "determinism": {
+        "identical_bytes": true,
+        "differing_pixels": 0
+      }
+    },
+    {
+      "frame": "frames/deck1_p0_25_a.png",
+      "deck_index": 1,
+      "progress": 0.25,
+      "image": {
+        "width": 1206,
+        "height": 2622
+      },
+      "expected": {
+        "left_deck": 1,
+        "right_deck": 2,
+        "boundary_px": 904.5
+      },
+      "measured": {
+        "boundary_px": 904.0,
+        "boundary_error_px": -0.5,
+        "seam_jump": 123.69,
+        "seam_contrast": 397.7,
+        "left_face": {
+          "columns": 902,
+          "decks": {
+            "1": 902
+          },
+          "majority_deck": 1,
+          "worst_hue_distance": 0.0242
+        },
+        "right_face": {
+          "columns": 300,
+          "decks": {
+            "2": 300
+          },
+          "majority_deck": 2,
+          "worst_hue_distance": 0.0227
+        }
+      },
+      "checks": [
+        {
+          "name": "seam_present",
+          "pass": true,
+          "detail": "seam jump 123.7 is 397.7x the median column step (min 8.0)"
+        },
+        {
+          "name": "boundary_position",
+          "pass": true,
+          "detail": "boundary at 904.00 px, expected 904.50 px (error -0.50 px, tolerance 3.0 px)"
+        },
+        {
+          "name": "left_content",
+          "pass": true,
+          "detail": "all 902 columns left of the seam key deck 1 (worst hue distance 0.0242)"
+        },
+        {
+          "name": "right_content",
+          "pass": true,
+          "detail": "all 300 columns right of the seam key deck 2 (worst hue distance 0.0227)"
+        }
+      ],
+      "pass": true,
+      "sha256": {
+        "capture_a": "9443bcff988556ed315906ad2a3662bf8c1b5a70a3e94428495ab02449628eee",
+        "capture_b": "9443bcff988556ed315906ad2a3662bf8c1b5a70a3e94428495ab02449628eee"
+      },
+      "determinism": {
+        "identical_bytes": true,
+        "differing_pixels": 0
+      }
+    },
+    {
+      "frame": "frames/deck1_p0_5_a.png",
+      "deck_index": 1,
+      "progress": 0.5,
+      "image": {
+        "width": 1206,
+        "height": 2622
+      },
+      "expected": {
+        "left_deck": 1,
+        "right_deck": 2,
+        "boundary_px": 603.0
+      },
+      "measured": {
+        "boundary_px": 603.0,
+        "boundary_error_px": 0.0,
+        "seam_jump": 123.62,
+        "seam_contrast": 397.5,
+        "left_face": {
+          "columns": 601,
+          "decks": {
+            "1": 601
+          },
+          "majority_deck": 1,
+          "worst_hue_distance": 0.0131
+        },
+        "right_face": {
+          "columns": 601,
+          "decks": {
+            "2": 601
+          },
+          "majority_deck": 2,
+          "worst_hue_distance": 0.0239
+        }
+      },
+      "checks": [
+        {
+          "name": "seam_present",
+          "pass": true,
+          "detail": "seam jump 123.6 is 397.5x the median column step (min 8.0)"
+        },
+        {
+          "name": "boundary_position",
+          "pass": true,
+          "detail": "boundary at 603.00 px, expected 603.00 px (error +0.00 px, tolerance 3.0 px)"
+        },
+        {
+          "name": "left_content",
+          "pass": true,
+          "detail": "all 601 columns left of the seam key deck 1 (worst hue distance 0.0131)"
+        },
+        {
+          "name": "right_content",
+          "pass": true,
+          "detail": "all 601 columns right of the seam key deck 2 (worst hue distance 0.0239)"
+        }
+      ],
+      "pass": true,
+      "sha256": {
+        "capture_a": "c9894d34650b3ed27e8901e47450f657d71a18d0047724c47c2ee1b18fb4b242",
+        "capture_b": "c9894d34650b3ed27e8901e47450f657d71a18d0047724c47c2ee1b18fb4b242"
+      },
+      "determinism": {
+        "identical_bytes": true,
+        "differing_pixels": 0
+      }
+    },
+    {
+      "frame": "frames/deck1_p0_75_a.png",
+      "deck_index": 1,
+      "progress": 0.75,
+      "image": {
+        "width": 1206,
+        "height": 2622
+      },
+      "expected": {
+        "left_deck": 1,
+        "right_deck": 2,
+        "boundary_px": 301.5
+      },
+      "measured": {
+        "boundary_px": 301.0,
+        "boundary_error_px": -0.5,
+        "seam_jump": 123.24,
+        "seam_contrast": 396.3,
+        "left_face": {
+          "columns": 299,
+          "decks": {
+            "1": 299
+          },
+          "majority_deck": 1,
+          "worst_hue_distance": 0.0124
+        },
+        "right_face": {
+          "columns": 903,
+          "decks": {
+            "2": 903
+          },
+          "majority_deck": 2,
+          "worst_hue_distance": 0.0237
+        }
+      },
+      "checks": [
+        {
+          "name": "seam_present",
+          "pass": true,
+          "detail": "seam jump 123.2 is 396.3x the median column step (min 8.0)"
+        },
+        {
+          "name": "boundary_position",
+          "pass": true,
+          "detail": "boundary at 301.00 px, expected 301.50 px (error -0.50 px, tolerance 3.0 px)"
+        },
+        {
+          "name": "left_content",
+          "pass": true,
+          "detail": "all 299 columns left of the seam key deck 1 (worst hue distance 0.0124)"
+        },
+        {
+          "name": "right_content",
+          "pass": true,
+          "detail": "all 903 columns right of the seam key deck 2 (worst hue distance 0.0237)"
+        }
+      ],
+      "pass": true,
+      "sha256": {
+        "capture_a": "265159cac3cea0cc6b480f2df401ac2ecf59e7f99c788e22658d5dc8063bc55b",
+        "capture_b": "265159cac3cea0cc6b480f2df401ac2ecf59e7f99c788e22658d5dc8063bc55b"
+      },
+      "determinism": {
+        "identical_bytes": true,
+        "differing_pixels": 0
+      }
+    },
+    {
+      "frame": "frames/deck1_p1_a.png",
+      "deck_index": 1,
+      "progress": 1.0,
+      "image": {
+        "width": 1206,
+        "height": 2622
+      },
+      "expected": {
+        "resting_deck": 2,
+        "boundary_px": null
+      },
+      "measured": {
+        "boundary_px": null,
+        "largest_column_step": 38.72,
+        "largest_column_step_at_px": 423.0,
+        "face": {
+          "columns": 1206,
+          "decks": {
+            "2": 1206
+          },
+          "majority_deck": 2,
+          "worst_hue_distance": 0.0236
+        },
+        "stray_columns": []
+      },
+      "checks": [
+        {
+          "name": "single_deck_fills_screen",
+          "pass": true,
+          "detail": "all 1206 columns key deck 2"
+        },
+        {
+          "name": "hue_keying_confident",
+          "pass": true,
+          "detail": "worst column hue distance 0.0236 (max 0.06)"
+        }
+      ],
+      "pass": true,
+      "sha256": {
+        "capture_a": "4c559e366d3a820f88a29e35b00aedd6ec390c6c0fd884f2e949bc2da991ed66",
+        "capture_b": "4c559e366d3a820f88a29e35b00aedd6ec390c6c0fd884f2e949bc2da991ed66"
+      },
+      "determinism": {
+        "identical_bytes": true,
+        "differing_pixels": 0
+      }
+    },
+    {
+      "frame": "frames/deck1_pm0_5_a.png",
+      "deck_index": 1,
+      "progress": -0.5,
+      "image": {
+        "width": 1206,
+        "height": 2622
+      },
+      "expected": {
+        "left_deck": 0,
+        "right_deck": 1,
+        "boundary_px": 603.0
+      },
+      "measured": {
+        "boundary_px": 603.0,
+        "boundary_error_px": 0.0,
+        "seam_jump": 158.66,
+        "seam_contrast": 531.0,
+        "left_face": {
+          "columns": 601,
+          "decks": {
+            "0": 601
+          },
+          "majority_deck": 0,
+          "worst_hue_distance": 0.0123
+        },
+        "right_face": {
+          "columns": 601,
+          "decks": {
+            "1": 601
+          },
+          "majority_deck": 1,
+          "worst_hue_distance": 0.0243
+        }
+      },
+      "checks": [
+        {
+          "name": "seam_present",
+          "pass": true,
+          "detail": "seam jump 158.7 is 531.0x the median column step (min 8.0)"
+        },
+        {
+          "name": "boundary_position",
+          "pass": true,
+          "detail": "boundary at 603.00 px, expected 603.00 px (error +0.00 px, tolerance 3.0 px)"
+        },
+        {
+          "name": "left_content",
+          "pass": true,
+          "detail": "all 601 columns left of the seam key deck 0 (worst hue distance 0.0123)"
+        },
+        {
+          "name": "right_content",
+          "pass": true,
+          "detail": "all 601 columns right of the seam key deck 1 (worst hue distance 0.0243)"
+        }
+      ],
+      "pass": true,
+      "sha256": {
+        "capture_a": "036deca7ea90e376a6840da9e230873d18cf44275f00a843cba219ab78ef4d11",
+        "capture_b": "036deca7ea90e376a6840da9e230873d18cf44275f00a843cba219ab78ef4d11"
+      },
+      "determinism": {
+        "identical_bytes": true,
+        "differing_pixels": 0
+      }
+    }
+  ],
+  "pass": true
+}
