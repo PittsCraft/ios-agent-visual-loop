@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// The viewer. Lays the decks out as a horizontal strip and positions it from
-/// `model.dragProgress`, so the deck-to-deck transition is a plain slide
-/// driven by an explicit progress value rather than by a paging container.
+/// The viewer. Lays the decks out as faces of the transition cube
+/// (`docs/cube-transition-spec.md` §2) posed from `model.dragProgress`, so the
+/// deck-to-deck transition is a 3D cube turn driven by an explicit progress
+/// value rather than by a paging container.
 struct StoriesView: View {
     @State private var model = makeLaunchModel()
     @State private var ticker = Timer.publish(every: Self.tickInterval, on: .main, in: .common).autoconnect()
@@ -59,7 +60,12 @@ struct StoriesView: View {
                     topInset: topInset
                 )
                 .frame(width: size.width, height: size.height)
-                .offset(x: offset * size.width)
+                .modifier(CubeFaceEffect(
+                    offset: offset,
+                    dragProgress: model.dragProgress,
+                    blockedForward: !model.canGoToNextDeck,
+                    blockedBackward: !model.canGoToPreviousDeck
+                ))
             }
         }
     }
