@@ -1,7 +1,8 @@
 # Deck transition spec — 3D cube turn
 
-Status: **draft** — frozen before the first demo run (tolerances calibrated
-during the scrubbing spike, see §7).
+Status: **frozen (geometry)** — D and the tolerances were pinned at
+calibration on 2026-08-04 (§7). The completion/snap-back durations in §3 stay
+nominal until the motion capture validates them.
 
 This document is the single source of truth for the deck-to-deck transition
 the demo task asks for. It serves two purposes at once: it is the task
@@ -45,8 +46,8 @@ of `W`, angle φ):
 | `B` — shared seam `F0`/`F1` | `0.5·(1 + cos φ − sin φ)` | `0.5·(sin φ + cos φ − 1)` |
 | `C` — outer edge of `F1` | `0.5·(1 + cos φ + sin φ)` | `0.5·(sin φ − cos φ − 1)` |
 
-Perspective projection from an eye at `(W/2, d)`, `d = D·W` (nominal
-**D = 3**, i.e. a perspective factor of 1/3 — pinned at calibration, §7):
+Perspective projection from an eye at `(W/2, d)`, `d = D·W`, **D = 3**
+(pinned at calibration, §7):
 
 ```
 x_proj(x, z) = 0.5 + (x − 0.5) · D / (D − z)      (units of W)
@@ -64,13 +65,13 @@ Reference values (D = 3):
 
 | p | φ | seam x_proj | seam height | comment |
 |---|---|---|---|---|
-| 0 | 0° | `1.000·W` | `1.000·H` | `F0` fills the screen exactly, `F1` invisible |
-| 0.25 | 22.5° | `0.785·W` | `1.054·H` | `F0` outer edge off-screen (−0.107·W) |
-| 0.5 | 45° | `0.500·W` | `1.074·H` | symmetric frame |
-| 0.75 | 67.5° | `0.215·W` | `1.054·H` | mirror of p = 0.25 |
-| 1 | 90° | `0.000·W` | `1.000·H` | `F1` fills the screen exactly, `F0` invisible |
+| 0 | 0° | `1.0000·W` | `1.0000·H` | `F0` fills the screen exactly, `F1` invisible |
+| 0.25 | 22.5° | `0.7852·W` | `1.0539·H` | `F0` outer edge off-screen (−0.107·W) |
+| 0.5 | 45° | `0.5000·W` | `1.0742·H` | symmetric frame |
+| 0.75 | 67.5° | `0.2148·W` | `1.0539·H` | mirror of p = 0.25 |
+| 1 | 90° | `0.0000·W` | `1.0000·H` | `F1` fills the screen exactly, `F0` invisible |
 
-Note the seam position is **not** linear in `p` (0.785 vs 0.75 at p = 0.25):
+Note the seam position is **not** linear in `p` (0.7852 vs 0.75 at p = 0.25):
 the assertions compare against the model formulas, not against a linear
 sweep.
 
@@ -100,7 +101,11 @@ sweep.
 
 The harness poses `p` through the scrub hook (§6), captures a simulator
 screenshot, and checks, for `p ∈ {0.25, 0.5, 0.75}` in both directions plus
-the boundaries `p ∈ {0, 1}`:
+the boundaries `p ∈ {0, 1}`. Capture determinism on the 3D path: a posed
+frame is stable within one app launch, but across launches the rasterizer
+carries a measured jitter — two captures of the same pose must agree within
+**at most 0.1 % of pixels differing, each by ≤ 1 channel step** (the 2D
+slide's byte-identical guarantee does not survive the 3D path).
 
 1. **Boundary exactness** — at `p = 0` and `p = 1` the resting deck fills
    the screen edge-to-edge; not a single column of the neighbour is visible.
@@ -118,10 +123,12 @@ the boundaries `p ∈ {0, 1}`:
 6. **Symmetry** — the frame at `p = 0.5` is left-right symmetric in
    geometry; forward at `p` mirrors backward at `−p`.
 
-Tolerances are frozen at calibration (§7); intent: tight enough that a
-mirrored hinge, a missing perspective, or a door-swing (rotation without the
-cube's axis offset) all fail, loose enough that a correct SwiftUI
-implementation passes.
+Frozen tolerances (calibration, §7): **seam position ± 3 px**, **edge-profile
+samples ± 5 px per column**, **symmetry ± 3 px** — tight enough that a
+mirrored hinge, a missing perspective, a door-swing (rotation without the
+cube's axis offset) or a plain slide all fail, loose enough that a correct
+SwiftUI implementation passes (measured reference residuals: seam ≤ 0.1 px,
+profiles ≤ 2 px).
 
 ## 5. Motion assertions (recorded run)
 
@@ -150,11 +157,20 @@ The hook is part of the fixture's contract: any change to the transition
 must keep it functional (posing `p` must still move the geometry), and the
 harness treats a dead hook as a failed run, not as a skipped check.
 
-## 7. Calibration (spike, before freeze)
+## 7. Calibration (done 2026-08-04)
 
-- Pin `D` so the model matches an idiomatic SwiftUI implementation
-  (`rotation3DEffect` + horizontal offset) pixel-for-pixel, then freeze the
-  reference-value table and tolerances from measured noise (target: single
-  digits of points).
-- Validate the completion/snap-back timings against real-device feel on the
-  simulator capture before freezing §3's durations.
+- **D = 3 frozen.** An idiomatic SwiftUI implementation reproduces §2's model
+  pixel-for-pixel: measured residuals over `p ∈ {0.25, ±0.5, 0.75}` are
+  ≤ 0.1 px on the seam and ≤ 2 px on the edge-height profiles, with both
+  resting frames exact. The reference implementation stays out of this
+  repository by design (contamination guard); the calibration record lives
+  with the project notes.
+- **Tolerances frozen** as stated in §4 (seam ± 3 px, profiles ± 5 px per
+  sampled column, symmetry ± 3 px).
+- **Capture determinism re-measured on the 3D path**: stable within a launch;
+  across launches up to ~0.03 % of pixels wobble by one channel step (GPU
+  rasterization), hence §4's relaxed bound. Every geometric assertion is
+  insensitive to a ± 1 step wobble by construction.
+- **Still open (motion capture)**: validate the completion/snap-back timings
+  against real feel on the simulator recording before freezing §3's
+  durations.
