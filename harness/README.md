@@ -2,15 +2,17 @@
 
 Deterministic visual loop for the deck-to-deck transition: pose a frame
 through the app's debug scrub hook, screenshot it on the simulator, and assert
-its geometry in pixels. Today it checks the plain horizontal slide; the
-geometric model it will be pointed at next lives in
-`docs/cube-transition-spec.md`.
+its geometry in pixels. It checks the plain horizontal slide the fixture
+ships with, and the 3D cube turn of `docs/cube-transition-spec.md` it is
+meant to be replaced by.
 
 ```
 harness/capture.sh <deckIndex> <p> <out.png>   one frame, built and settled
 harness/assert_slide.py --deck <i> --progress <p> <frame.png>
+harness/assert_cube.py  --deck <i> --progress <p> [--mirror-of other.png] <frame.png>
 harness/run_spike.sh                            the whole loop + verdicts
-harness/selftest.py                             negative controls
+harness/selftest.py                             negative controls (slide)
+harness/selftest_cube.py                        negative controls (cube)
 ```
 
 ## Pieces
@@ -24,6 +26,21 @@ harness/selftest.py                             negative controls
   the shape `simctl` writes) plus the colour helpers everything else keys on.
 - **`assert_slide.py`** — per-frame JSON verdict: seam position against the
   model, and per-column deck identity by hue.
+- **`assert_cube.py`** — per-frame JSON verdict for the cube transition:
+  non-linear seam position, letterbox height profile, per-face content
+  projected column-for-column against the committed `baseline/` resting
+  captures (identity, orientation, brightness), left-right symmetry at
+  `|p| = 0.5`, mirror pairing of forward/backward frames, and rest identity
+  at `p ∈ {0, ±1}`.
+- **`baseline/`** — full-resolution resting captures of the pristine fixture
+  (`deck<i>_rest.png`), committed: at once the "everything else unchanged"
+  reference for resting frames and the textures the cube's faces are checked
+  against.
+- **`selftest_cube.py`** — the spec's model is executable, so the cube's
+  negative controls are *rendered* from the baseline textures: the correct
+  geometry must pass, and a door swing, a mirrored face, a missing
+  perspective, a plain slide, dimmed faces and a resting zoom must all be
+  rejected. Needs no cube implementation to run.
 - **`run_spike.sh`** — captures every progress value twice, byte-compares the
   pair, asserts the first, and writes `frames-sample/` + `verdicts.json`.
 - **`selftest.py`** — replays the captured frames against wrong expectations
