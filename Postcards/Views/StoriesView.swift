@@ -5,7 +5,7 @@ import SwiftUI
 /// `model.dragProgress`, so the transition is driven by an explicit progress
 /// value rather than by a paging container.
 struct StoriesView: View {
-    @State private var model = StoriesViewModel()
+    @State private var model = makeLaunchModel()
     @State private var ticker = Timer.publish(every: Self.tickInterval, on: .main, in: .common).autoconnect()
 
     private static let tickInterval: TimeInterval = 1.0 / 30.0
@@ -116,6 +116,20 @@ struct StoriesView: View {
                 }
             }
     }
+}
+
+/// The model the app launches with. In DEBUG builds the harness's
+/// `--scrub <deckIndex> <p>` launch argument poses it on a transition frame
+/// before the first render, so nothing animates into place.
+@MainActor
+private func makeLaunchModel() -> StoriesViewModel {
+    let model = StoriesViewModel()
+    #if DEBUG
+    if let scrub = ScrubArguments(arguments: ProcessInfo.processInfo.arguments) {
+        model.applyScrub(deckIndex: scrub.deckIndex, progress: scrub.progress)
+    }
+    #endif
+    return model
 }
 
 #Preview {
