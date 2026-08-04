@@ -1,0 +1,62 @@
+name: Postcards
+
+options:
+  bundleIdPrefix: com.postcards
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    TARGETED_DEVICE_FAMILY: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    CODE_SIGNING_ALLOWED: NO
+
+targets:
+  Postcards:
+    type: application
+    platform: iOS
+    sources:
+      - path: Postcards
+    info:
+      path: Postcards/Info.plist
+      properties:
+        CFBundleDisplayName: Postcards
+        UILaunchScreen:
+          UIColorName: ""
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.postcards.Postcards
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+
+  PostcardsTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: PostcardsTests
+    dependencies:
+      - target: Postcards
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.postcards.PostcardsTests
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  Postcards:
+    build:
+      targets:
+        Postcards: all
+        PostcardsTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - PostcardsTests
