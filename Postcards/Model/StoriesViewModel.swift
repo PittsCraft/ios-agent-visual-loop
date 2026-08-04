@@ -39,6 +39,18 @@ final class StoriesViewModel {
     private(set) var dragProgress: Double = 0
     private(set) var isDragging = false
     private(set) var isHolding = false
+    /// True while the drag is pinned past the first or last deck: there is no
+    /// face to reveal, so the strip drags flat with damping instead of
+    /// turning the cube (spec §3). Stored, not derived, so the flat layout
+    /// stays stable through the snap-back animation.
+    private(set) var isRubberBanding = false
+
+    /// Installed by the viewer: routes a programmatic deck rollover
+    /// (auto-advance or a tap crossing a deck boundary) through the cube's
+    /// 0.3 s ramp of `dragProgress` (spec §3), calling
+    /// `completeProgrammaticChange` once settled. When absent (unit tests,
+    /// previews) the rollover applies instantly.
+    var programmaticDeckChange: ((DragOutcome) -> Void)?
 
     init(decks: [Deck] = Deck.sample) {
         precondition(!decks.isEmpty, "Postcards needs at least one deck")
@@ -75,11 +87,12 @@ final class StoriesViewModel {
     func advanceCard() {
         if cardIndex < currentDeck.lastCardIndex {
             cardIndex += 1
+            resetTimer()
         } else if canGoToNextDeck {
-            deckIndex += 1
-            cardIndex = 0
+            rollOverDeck(.next)
+        } else {
+            resetTimer()
         }
-        resetTimer()
     }
 
     /// Previous card, rolling back into the previous deck's *last* card.
@@ -87,10 +100,43 @@ final class StoriesViewModel {
     func retreatCard() {
         if cardIndex > 0 {
             cardIndex -= 1
+            resetTimer()
         } else if canGoToPreviousDeck {
+            rollOverDeck(.previous)
+        } else {
+            resetTimer()
+        }
+    }
+
+    /// A card advance or retreat that crosses a deck boundary. Rides the cube
+    /// ramp when the viewer installed one, applies instantly otherwise.
+    private func rollOverDeck(_ outcome: DragOutcome) {
+        guard let programmaticDeckChange else {
+            completeProgrammaticChange(outcome)
+            return
+        }
+        // A settle or ramp in flight owns `dragProgress`; dropping the
+        // request beats applying the rollover twice.
+        guard !isDragging else { return }
+        programmaticDeckChange(outcome)
+    }
+
+    /// Applies a programmatic rollover once the cube ramp has settled. Unlike
+    /// a committed drag, retreating lands on the previous deck's *last* card.
+    func completeProgrammaticChange(_ outcome: DragOutcome) {
+        switch outcome {
+        case .next where canGoToNextDeck:
+            deckIndex += 1
+            cardIndex = 0
+        case .previous where canGoToPreviousDeck:
             deckIndex -= 1
             cardIndex = currentDeck.lastCardIndex
+        default:
+            break
         }
+        dragProgress = 0
+        isDragging = false
+        isRubberBanding = false
         resetTimer()
     }
 
@@ -135,7 +181,9 @@ final class StoriesViewModel {
     func updateDrag(translation: Double, width: Double) {
         guard width > 0 else { return }
         isDragging = true
-        dragProgress = resisted(rawProgress(translation: translation, width: width))
+        let raw = rawProgress(translation: translation, width: width)
+        isRubberBanding = isBlocked(raw)
+        dragProgress = resisted(raw)
     }
 
     /// Decides what a released drag should do, taking the release velocity
@@ -181,6 +229,7 @@ final class StoriesViewModel {
         }
         dragProgress = 0
         isDragging = false
+        isRubberBanding = false
     }
 
     // MARK: - Debug scrub hook
@@ -199,6 +248,7 @@ final class StoriesViewModel {
         cardIndex = 0
         isHolding = false
         isDragging = true
+        isRubberBanding = isBlocked(progress)
         dragProgress = resisted(progress)
         resetTimer()
     }
@@ -208,10 +258,14 @@ final class StoriesViewModel {
         -translation / width
     }
 
+    /// A drag beyond the first or last deck has no neighbouring face to reveal.
+    private func isBlocked(_ raw: Double) -> Bool {
+        (raw > 0 && !canGoToNextDeck) || (raw < 0 && !canGoToPreviousDeck)
+    }
+
     /// Clamps to [-1, 1] and rubber-bands past the first and last deck.
     private func resisted(_ raw: Double) -> Double {
-        let blocked = (raw > 0 && !canGoToNextDeck) || (raw < 0 && !canGoToPreviousDeck)
-        let value = blocked ? raw * Self.rubberBandFactor : raw
+        let value = isBlocked(raw) ? raw * Self.rubberBandFactor : raw
         return min(max(value, -1), 1)
     }
 }
