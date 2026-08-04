@@ -183,6 +183,27 @@ final class StoriesViewModel {
         isDragging = false
     }
 
+    // MARK: - Debug scrub hook
+
+    #if DEBUG
+    /// Poses the viewer on a transition frame, exactly where a live drag held
+    /// at `progress` screen widths would leave it: the drag is still in flight
+    /// (so the timer stays frozen) and the chrome rests visible. Only the
+    /// existing navigation state is written — no separate rendering path.
+    ///
+    /// Rubber-banding applies as it does for a real drag, so posing past the
+    /// first or last deck reproduces the damped frame rather than an
+    /// impossible one. See `docs/cube-transition-spec.md` §6.
+    func applyScrub(deckIndex index: Int, progress: Double) {
+        deckIndex = min(max(index, 0), decks.count - 1)
+        cardIndex = 0
+        isHolding = false
+        isDragging = true
+        dragProgress = resisted(progress)
+        resetTimer()
+    }
+    #endif
+
     private func rawProgress(translation: Double, width: Double) -> Double {
         -translation / width
     }
