@@ -50,7 +50,13 @@ log() { printf '[capture] %s\n' "$*" >&2; }
 
 generate_project_if_needed() {
     local project="$ROOT/Postcards.xcodeproj/project.pbxproj"
-    if [[ ! -f $project || $ROOT/project.yml -nt $project ]]; then
+    local newer=""
+    if [[ -f $project ]]; then
+        # A source file added since generation never lands in the stale
+        # pbxproj — regenerate on any source change, not only project.yml.
+        newer=$(cd "$ROOT" && find Postcards PostcardsTests project.yml -type f -newer "$project" -print -quit)
+    fi
+    if [[ ! -f $project || -n $newer ]]; then
         log "xcodegen generate"
         (cd "$ROOT" && xcodegen generate >/dev/null)
     fi
