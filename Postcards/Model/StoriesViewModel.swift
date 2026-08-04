@@ -2,6 +2,12 @@ import CoreGraphics
 import Foundation
 import Observation
 
+/// Which way a programmatic deck change turns the cube.
+enum DeckTurnDirection {
+    case forward
+    case backward
+}
+
 /// Owns every piece of navigation state for the viewer: which deck is on
 /// screen, which card inside it, how far the auto-advance timer has run, and
 /// how far the deck-to-deck drag has travelled.
@@ -9,7 +15,7 @@ import Observation
 /// `dragProgress` is deliberately first-class observable state in [-1, 1]:
 /// `0` is "deck `deckIndex` fills the screen", `+1` is "the next deck fills
 /// the screen", `-1` is "the previous deck fills the screen". Views read it to
-/// place the horizontal strip; nothing about the transition is hidden inside a
+/// pose the cube faces; nothing about the transition is hidden inside a
 /// container view.
 @MainActor
 @Observable
@@ -20,6 +26,24 @@ final class StoriesViewModel {
         case snapBack
         case next
         case previous
+    }
+
+    /// A programmatic deck change (auto-advance or a tap rolling over a deck
+    /// boundary) rendered as the same cube turn a drag produces. The logical
+    /// state moves synchronously; the turn only carries what the strip needs
+    /// to keep drawing the outgoing face while the view animates `progress`
+    /// from 0 to 1 (spec §3: a 0.3 s ease-in-out ramp).
+    struct ProgrammaticTurn: Equatable, Identifiable {
+        let id: Int
+        /// The deck the turn rotates away from — the transition's base.
+        let fromDeck: Int
+        /// The card the outgoing face keeps showing, frozen mid-turn.
+        let fromCard: Int
+        /// The outgoing card's progress-bar fill, frozen mid-turn.
+        let fromCardProgress: Double
+        let direction: DeckTurnDirection
+        /// Visual progress of the turn in [0, 1], animated by the view.
+        var progress: Double = 0
     }
 
     /// Seconds a card stays on screen before auto-advancing.
@@ -39,6 +63,8 @@ final class StoriesViewModel {
     private(set) var dragProgress: Double = 0
     private(set) var isDragging = false
     private(set) var isHolding = false
+    private(set) var programmaticTurn: ProgrammaticTurn?
+    private var turnCount = 0
 
     init(decks: [Deck] = Deck.sample) {
         precondition(!decks.isEmpty, "Postcards needs at least one deck")
@@ -62,36 +88,92 @@ final class StoriesViewModel {
     var canGoToNextDeck: Bool { deckIndex < decks.count - 1 }
     var canGoToPreviousDeck: Bool { deckIndex > 0 }
 
+    /// The deck the transition rotates away from: the current deck, or the
+    /// outgoing deck while a programmatic turn is in flight.
+    var transitionBaseIndex: Int {
+        programmaticTurn?.fromDeck ?? deckIndex
+    }
+
+    /// Signed transition progress in [-1, 1] relative to
+    /// `transitionBaseIndex` — the single value the strip is laid out from,
+    /// whether it comes from a drag, the scrub hook, or a programmatic turn.
+    var transitionProgress: Double {
+        guard let turn = programmaticTurn else { return dragProgress }
+        return turn.direction == .forward ? turn.progress : -turn.progress
+    }
+
     /// Which card a given deck shows: the live one for the current deck,
-    /// the first card for neighbours sliding in.
+    /// the frozen outgoing card mid-turn, the first card for neighbours
+    /// rotating in.
     func cardIndex(forDeckAt index: Int) -> Int {
-        index == deckIndex ? cardIndex : 0
+        if let turn = programmaticTurn, index == turn.fromDeck { return turn.fromCard }
+        return index == deckIndex ? cardIndex : 0
+    }
+
+    /// The progress-bar fill a given deck's face shows: frozen for the
+    /// outgoing face of a programmatic turn, live otherwise.
+    func cardProgress(forDeckAt index: Int) -> Double {
+        if let turn = programmaticTurn, index == turn.fromDeck { return turn.fromCardProgress }
+        return cardProgress
     }
 
     // MARK: - Card navigation
 
-    /// Next card, rolling over into the next deck's first card. Clamps on the
-    /// very last card of the very last deck.
+    /// Next card, rolling over into the next deck's first card as a cube
+    /// turn. Clamps on the very last card of the very last deck. Card changes
+    /// inside the deck stay hard cuts.
     func advanceCard() {
         if cardIndex < currentDeck.lastCardIndex {
             cardIndex += 1
         } else if canGoToNextDeck {
-            deckIndex += 1
-            cardIndex = 0
+            beginProgrammaticTurn(.forward)
         }
         resetTimer()
     }
 
-    /// Previous card, rolling back into the previous deck's *last* card.
-    /// Clamps on the very first card of the very first deck.
+    /// Previous card, rolling back into the previous deck's *last* card as a
+    /// cube turn. Clamps on the very first card of the very first deck.
     func retreatCard() {
         if cardIndex > 0 {
             cardIndex -= 1
         } else if canGoToPreviousDeck {
+            beginProgrammaticTurn(.backward)
+        }
+        resetTimer()
+    }
+
+    /// Rolls the deck over immediately and leaves a turn behind for the view
+    /// to animate: the outgoing face keeps this frame's card and bar fill, so
+    /// the ramp starts pixel-identical to what was on screen.
+    private func beginProgrammaticTurn(_ direction: DeckTurnDirection) {
+        turnCount += 1
+        programmaticTurn = ProgrammaticTurn(
+            id: turnCount,
+            fromDeck: deckIndex,
+            fromCard: cardIndex,
+            fromCardProgress: cardProgress,
+            direction: direction
+        )
+        switch direction {
+        case .forward:
+            deckIndex += 1
+            cardIndex = 0
+        case .backward:
             deckIndex -= 1
             cardIndex = currentDeck.lastCardIndex
         }
-        resetTimer()
+    }
+
+    /// Drives the visual turn; called by the view inside its animation.
+    func setTurnProgress(_ progress: Double) {
+        programmaticTurn?.progress = min(max(progress, 0), 1)
+    }
+
+    /// Clears a finished turn. The id guards against a newer turn having
+    /// replaced the one this completion belongs to.
+    func finishTurn(id: Int) {
+        guard programmaticTurn?.id == id else { return }
+        programmaticTurn = nil
     }
 
     /// Right third advances, left third retreats, middle third is inert.
@@ -128,13 +210,16 @@ final class StoriesViewModel {
 
     func beginDrag() {
         isDragging = true
+        programmaticTurn = nil
     }
 
     /// Live drag update. `translation` is the horizontal drag translation in
-    /// points (negative = dragging towards the next deck).
+    /// points (negative = dragging towards the next deck). The finger takes
+    /// over from any programmatic turn still in flight.
     func updateDrag(translation: Double, width: Double) {
         guard width > 0 else { return }
         isDragging = true
+        programmaticTurn = nil
         dragProgress = resisted(rawProgress(translation: translation, width: width))
     }
 
@@ -199,6 +284,7 @@ final class StoriesViewModel {
         cardIndex = 0
         isHolding = false
         isDragging = true
+        programmaticTurn = nil
         dragProgress = resisted(progress)
         resetTimer()
     }
