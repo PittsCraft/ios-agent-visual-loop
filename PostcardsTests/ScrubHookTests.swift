@@ -63,6 +63,7 @@ struct ScrubHookTests {
 
             #expect(abs(scrubbed.dragProgress - dragged.dragProgress) < 0.0001)
             #expect(scrubbed.isDragging == dragged.isDragging)
+            #expect(scrubbed.isRubberBanding == dragged.isRubberBanding)
         }
     }
 
@@ -71,11 +72,13 @@ struct ScrubHookTests {
         first.applyScrub(deckIndex: 0, progress: -0.5)
         #expect(first.dragProgress < 0)
         #expect(first.dragProgress > -0.5)
+        #expect(first.isRubberBanding)
 
         let last = makeModel()
         last.applyScrub(deckIndex: 2, progress: 1)
         #expect(last.dragProgress > 0)
         #expect(last.dragProgress < StoriesViewModel.commitThreshold)
+        #expect(last.isRubberBanding)
 
         let beyond = makeModel()
         beyond.applyScrub(deckIndex: 99, progress: 0.5)

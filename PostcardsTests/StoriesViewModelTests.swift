@@ -190,6 +190,76 @@ struct StoriesViewModelTests {
         #expect(model.cardProgress > 0.3)
     }
 
+    @Test func rubberBandStateFollowsBlockedDrags() {
+        let first = makeModel()
+        first.updateDrag(translation: width / 2, width: width)
+        #expect(first.isRubberBanding)
+
+        first.updateDrag(translation: -width / 4, width: width)
+        #expect(first.isRubberBanding == false)
+
+        first.updateDrag(translation: width / 2, width: width)
+        first.completeDrag(.snapBack)
+        #expect(first.isRubberBanding == false)
+
+        let middle = makeModel(deck: 1, card: 0)
+        middle.updateDrag(translation: -width / 2, width: width)
+        #expect(middle.isRubberBanding == false)
+    }
+
+    // MARK: - Programmatic deck changes
+
+    @Test func deckRolloverRidesTheInstalledRamp() {
+        let model = makeModel(deck: 0, card: 2)
+        var requested: [StoriesViewModel.DragOutcome] = []
+        model.programmaticDeckChange = { requested.append($0) }
+
+        model.advanceCard()
+        #expect(requested == [.next])
+        #expect(model.deckIndex == 0)
+        #expect(model.cardIndex == 2)
+
+        // What the installed ramp does once the cube has settled.
+        model.beginDrag()
+        model.setDragProgress(1)
+        model.completeProgrammaticChange(.next)
+        #expect(model.deckIndex == 1)
+        #expect(model.cardIndex == 0)
+        #expect(model.dragProgress == 0)
+        #expect(model.isDragging == false)
+        #expect(model.isTimerRunning)
+    }
+
+    @Test func withinDeckNavigationNeverInvokesTheRamp() {
+        let model = makeModel(deck: 1, card: 1)
+        var rampCalls = 0
+        model.programmaticDeckChange = { _ in rampCalls += 1 }
+
+        model.advanceCard()
+        model.retreatCard()
+        #expect(rampCalls == 0)
+        #expect(model.cardIndex == 1)
+    }
+
+    @Test func programmaticRetreatLandsOnThePreviousDecksLastCard() {
+        let model = makeModel(deck: 1, card: 0)
+        model.completeProgrammaticChange(.previous)
+        #expect(model.deckIndex == 0)
+        #expect(model.cardIndex == 2)
+        #expect(model.dragProgress == 0)
+    }
+
+    @Test func rolloverIsDroppedWhileASettleOwnsTheDrag() {
+        let model = makeModel(deck: 0, card: 2)
+        var rampCalls = 0
+        model.programmaticDeckChange = { _ in rampCalls += 1 }
+
+        model.beginDrag()
+        model.advanceCard()
+        #expect(rampCalls == 0)
+        #expect(model.deckIndex == 0)
+    }
+
     @Test func neighbouringDecksShowTheirFirstCard() {
         let model = makeModel(deck: 1, card: 2)
         #expect(model.cardIndex(forDeckAt: 1) == 2)
