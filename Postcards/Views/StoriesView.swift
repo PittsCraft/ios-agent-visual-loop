@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The viewer. Lays the decks out as a horizontal strip and positions it from
-/// `model.dragProgress`, so the deck-to-deck transition is a plain slide
-/// driven by an explicit progress value rather than by a paging container.
+/// The viewer. Stacks the outgoing and incoming decks in the same frame and
+/// swings them apart from `model.dragProgress`, so the deck-to-deck
+/// transition reads as a door opening rather than as a strip sliding past.
 struct StoriesView: View {
     @State private var model = makeLaunchModel()
     @State private var ticker = Timer.publish(every: Self.tickInterval, on: .main, in: .common).autoconnect()
@@ -48,19 +48,46 @@ struct StoriesView: View {
 
     @ViewBuilder
     private func strip(size: CGSize, topInset: CGFloat) -> some View {
-        ForEach(Array(model.decks.enumerated()), id: \.element.id) { index, deck in
-            let offset = Double(index) - Double(model.deckIndex) - model.dragProgress
-            if abs(offset) < 1.001 {
-                DeckView(
-                    deck: deck,
-                    cardIndex: model.cardIndex(forDeckAt: index),
-                    cardProgress: model.cardProgress,
-                    chromeVisible: model.isChromeVisible,
-                    topInset: topInset
-                )
-                .frame(width: size.width, height: size.height)
-                .offset(x: offset * size.width)
+        let progress = abs(model.dragProgress)
+        if progress == 0 {
+            deck(at: model.deckIndex, size: size, topInset: topInset)
+        } else {
+            let isForward = model.dragProgress > 0
+            ZStack {
+                deck(at: model.deckIndex, size: size, topInset: topInset)
+                    .rotation3DEffect(
+                        .degrees(isForward ? -progress * 90 : progress * 90),
+                        axis: (x: 0, y: 1, z: 0),
+                        anchor: isForward ? .trailing : .leading,
+                        anchorZ: 0,
+                        perspective: 1.0 / 3.0
+                    )
+
+                deck(at: model.deckIndex + (isForward ? 1 : -1), size: size, topInset: topInset)
+                    .rotation3DEffect(
+                        .degrees(isForward ? 90 * (1 - progress) : -90 * (1 - progress)),
+                        axis: (x: 0, y: 1, z: 0),
+                        anchor: isForward ? .leading : .trailing,
+                        anchorZ: 0,
+                        perspective: 1.0 / 3.0
+                    )
             }
+        }
+    }
+
+    /// One full-screen deck, or nothing at all past the first and last deck —
+    /// the rubber-band drag has no neighbour to swing in there.
+    @ViewBuilder
+    private func deck(at index: Int, size: CGSize, topInset: CGFloat) -> some View {
+        if model.decks.indices.contains(index) {
+            DeckView(
+                deck: model.decks[index],
+                cardIndex: model.cardIndex(forDeckAt: index),
+                cardProgress: model.cardProgress,
+                chromeVisible: model.isChromeVisible,
+                topInset: topInset
+            )
+            .frame(width: size.width, height: size.height)
         }
     }
 
