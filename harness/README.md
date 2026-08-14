@@ -10,7 +10,7 @@ meant to be replaced by.
 harness/capture.sh <deckIndex> <p> <out.png>   one frame, built and settled
 harness/assert_slide.py --deck <i> --progress <p> <frame.png>
 harness/assert_cube.py  --deck <i> --progress <p> [--mirror-of other.png] <frame.png>
-harness/run_spike.sh                            the whole loop + verdicts
+harness/run_spike.sh                            the slide-era loop + verdicts
 harness/selftest.py                             negative controls (slide)
 harness/selftest_cube.py                        negative controls (cube)
 ```
@@ -41,8 +41,10 @@ harness/selftest_cube.py                        negative controls (cube)
   geometry must pass, and a door swing, a mirrored face, a missing
   perspective, a plain slide, dimmed faces and a resting zoom must all be
   rejected. Needs no cube implementation to run.
-- **`run_spike.sh`** — captures every progress value twice, byte-compares the
-  pair, asserts the first, and writes `frames-sample/` + `verdicts.json`.
+- **`run_spike.sh`** — the slide-era loop: captures every progress value
+  twice, byte-compares the pair, asserts the first with `assert_slide.py`,
+  and writes `frames-sample/` + `verdicts.json`. It predates the cube, and
+  its slide assertions reject a cube implementation — as they should.
 - **`selftest.py`** — replays the captured frames against wrong expectations
   and against a frame doctored to leak a single column of a neighbouring deck;
   every one of them must be rejected.
@@ -52,9 +54,13 @@ holds the downscaled frames and the verdicts that are committed.
 
 ## Determinism
 
-The same `(deckIndex, p)` produces byte-identical PNGs — verified across
-consecutive captures, across a full loop, and across sessions an hour apart.
-Three things had to be true for that:
+On the slide, the same `(deckIndex, p)` produces byte-identical PNGs —
+verified across consecutive captures, across a full loop, and across sessions
+an hour apart. The 3D path is stable within one app launch, but across
+launches the rasterizer carries a measured jitter, so the cube's bar is
+near-identity instead: at most 0.1 % of pixels differing, each by no more
+than one channel step (`docs/cube-transition-spec.md` §4).
+Three things had to be true for determinism at all:
 
 1. **The pose is state, not animation.** `--scrub` writes the view model's
    existing navigation state before the first render (`makeLaunchModel()` in
