@@ -3,7 +3,7 @@
 A small, fully reproducible demo of closing the visual feedback loop for an
 iOS coding agent: a SwiftUI fixture app, a deterministic frame-posing hook,
 and an independent pixel-level oracle. Companion repo to the write-up (in
-French): *Useless Harness Experiment* `[TBD URL]`.
+French): [*Useless Harness Experiment*](https://pittscraft.com/posts/useless-harness-experiment/).
 
 ## Why
 
@@ -44,7 +44,7 @@ opposite screen edges, no shared edge, no translation). The oracle rejects it
 on every transition pose from a single scrubbed frame (at p = 0.25, 8 of 11
 checks fail) and passes it at rest.
 
-Videos: `[TBD chemins vidéo avant/après]`.
+Videos of both are embedded in the write-up.
 
 ## Reproduce
 
